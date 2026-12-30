@@ -1,0 +1,17 @@
+[package]
+name = "nibblx-cuas-pod"
+version = "2.0.0"
+edition = "2021"
+description = "Zero-dependency Unified Passive Counter-UAS & DDIL Multi-Sensor Fusion C2 Suite (F01-F18): SAPIENT/ATAK/ASTERIX, SIV Crypto, GF(256) DDIL RLNC, Geofence/TTI, Swarm/Intent, Effector Cueing, Replay, Offline COP UI & AirGrid Mesh"
+license = "LicenseRef-NIBBLX-Evaluation-1.0"
+publish = false
+
+[dependencies]
+# Zero external dependencies by design (std-only deterministic build)
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
