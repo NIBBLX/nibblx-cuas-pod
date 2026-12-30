@@ -1,0 +1,71 @@
+//! F05: Multi-Sensor Spoof, SDR Replay & RF-Silent/Fiber-Optic Autonomous Drone Adjudicator.
+
+use crate::f01_nrff_ingest::{FLAG_REPLAY_OR_CLONE, FLAG_UNKNOWN_THREAT};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThreatClass {
+    VerifiedFriendly,
+    UnknownHostileUas,
+    RfSilentAutonomousHostile, // Acoustic or Passive LTE track with ZERO RF emission (autonomous/fiber-optic)
+    SpoofOrReplayAttack,       // R10 replay flag OR bearing residual vs fused track > 25 deg
+}
+
+impl ThreatClass {
+    pub fn as_code(self) -> u32 {
+        match self {
+            ThreatClass::VerifiedFriendly => 1,
+            ThreatClass::UnknownHostileUas => 2,
+            ThreatClass::RfSilentAutonomousHostile => 3,
+            ThreatClass::SpoofOrReplayAttack => 4,
+        }
+    }
+
+    pub fn as_label(self) -> &'static str {
+        match self {
+            ThreatClass::VerifiedFriendly => "VERIFIED_FRIENDLY",
+            ThreatClass::UnknownHostileUas => "UNKNOWN_HOSTILE_UAS",
+            ThreatClass::RfSilentAutonomousHostile => "RF_SILENT_AUTONOMOUS_HOSTILE",
+            ThreatClass::SpoofOrReplayAttack => "SPOOF_OR_REPLAY_ATTACK",
+        }
+    }
+}
+
+/// Shortest angular difference in degrees in [0, 180]. Fail-closed to 180.0 on non-finite input.
+pub fn angular_diff_deg(a: f64, b: f64) -> f64 {
+    if !a.is_finite() || !b.is_finite() {
+        return 180.0;
+    }
+    let mut d = (a - b) % 360.0;
+    if d > 180.0 {
+        d -= 360.0;
+    }
+    if d < -180.0 {
+        d += 360.0;
+    }
+    d.abs()
+}
+
+/// Adjudicates multi-modality tracks using per-node bearing consistency residuals (geometrically valid
+/// across both co-located and geographically separated nodes). Fail-closed on NaN residuals.
+pub fn adjudicate_threat(
+    seen_rf: bool,
+    seen_acoustic: bool,
+    seen_passive_lte: bool,
+    rf_emitter_id: u32,
+    rf_flags: u32,
+    max_bearing_residual_deg: f64,
+) -> ThreatClass {
+    if (rf_flags & FLAG_REPLAY_OR_CLONE) != 0
+        || !max_bearing_residual_deg.is_finite()
+        || max_bearing_residual_deg > 25.0
+    {
+        return ThreatClass::SpoofOrReplayAttack;
+    }
+    if !seen_rf && (seen_acoustic || seen_passive_lte) {
+        return ThreatClass::RfSilentAutonomousHostile;
+    }
+    if (rf_flags & FLAG_UNKNOWN_THREAT) != 0 || rf_emitter_id == 0 {
+        return ThreatClass::UnknownHostileUas;
+    }
+    ThreatClass::VerifiedFriendly
+}

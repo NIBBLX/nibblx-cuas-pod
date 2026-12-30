@@ -1,0 +1,19 @@
+name: nibblx-cuas-pod CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python numpy
+        run: python3 -m pip install --quiet numpy
+      - name: Run Rust, C++20 ASan/UBSan, Python & Live UDP Self-Test
+        run: |
+          make test
+          ./target/release/nibblx-cuas-pod
